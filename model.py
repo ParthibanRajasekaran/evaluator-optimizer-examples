@@ -57,7 +57,7 @@ def make_judge(call_model: CallModel, questions: list[str], source: str):
                 if not isinstance(ok, bool) or (not ok and not str(reason or "").strip()):
                     raise ValueError(f"bad answer to question {key}")
                 if not ok:
-                    issues.append(reason)
+                    issues.append(f"Question {key}: {reason}")
             return issues
         except (ValueError, KeyError, TypeError, RecursionError) as err:
             raise JudgeError(f"unusable judge reply: {err}") from err

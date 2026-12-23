@@ -11,7 +11,7 @@ Each loop can make up to eight model calls and the check makes about five. They 
 import os
 import sys
 
-from check_evaluator import check, load_rows
+from check_evaluator import check, load_rows, print_report
 from examples.customer_message import CASE_NOTES, QUESTIONS, TASK, evaluate_message
 from loop import refine, route
 from model import make_generate, make_judge
@@ -31,13 +31,11 @@ def call_model(prompt: str) -> str:
 
 
 def check_judge(call_model):
-    def passes(row):
+    def evaluate(row):
         judge = make_judge(call_model, QUESTIONS, row["source"])
-        return evaluate_message(row["text"], judge).passed
+        return evaluate_message(row["text"], judge)
 
-    report = check(passes, load_rows("data/labelled_messages.jsonl"))
-    for kind in ("false_pass", "false_alarm", "error"):
-        print(kind, report[kind])
+    print_report(check(evaluate, load_rows("data/labelled_messages.jsonl")))
 
 
 if __name__ == "__main__":

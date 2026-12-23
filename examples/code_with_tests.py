@@ -43,7 +43,8 @@ def evaluate_code(source: str, cases=CASES) -> Verdict:
         try:
             actual = parse(text)
         except Exception as err:
-            actual = repr(err)
+            issues.append(f"to_pence({text!r}) raised {err!r}")
+            continue
         if actual != expected:
             issues.append(f"to_pence({text!r}) returned {actual}, expected {expected}")
     return Verdict(1 - len(issues) / len(cases), issues)

@@ -89,8 +89,8 @@ def test_summary_flags():
 
 def test_check_evaluator():
     rows = [{"text": "a", "should_pass": False}, {"text": "b", "should_pass": True}]
-    r = check(lambda row: row["text"] == "a", rows)
-    assert r["false_pass"] == ["a"] and r["false_alarm"] == ["b"]
+    r = check(lambda row: Verdict(1.0) if row["text"] == "a" else Verdict(0.0, ["why"]), rows)
+    assert r["false_pass"] == [("a", [])] and r["false_alarm"] == [("b", ["why"])]
 
 
 def test_stall_patience_and_budget():
@@ -127,7 +127,7 @@ def test_full_evaluator_can_be_checked_against_labels():
     ok = json.dumps({str(n): {"ok": True, "reason": ""} for n in range(1, 5)})
     judge = make_judge(lambda p: ok, msg.QUESTIONS, msg.CASE_NOTES)
     rows = [{"text": msg.DRAFTS[3], "should_pass": True}]
-    r = check(lambda row: msg.evaluate_message(row["text"], judge).passed, rows)
+    r = check(lambda row: msg.evaluate_message(row["text"], judge), rows)
     assert len(r["agree"]) == 1
 
 
@@ -141,13 +141,15 @@ def test_full_check_with_a_correct_judge_and_one_bad_reply(capsys):
                            for n in range(1, 5)})
 
     check_judge(answer)
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "false_pass []" and "14 Jan." in lines[1] and lines[2] == "error []"
+    out = capsys.readouterr().out
+    assert "Agree with people: 7 of 8" in out
+    assert "false_pass: 0" in out and "false_alarm: 1" in out and "error: 0" in out
+    assert "14 Jan." in out and "reason: Give a date" in out
 
     rows = [{"text": msg.DRAFTS[3], "should_pass": True}]
     judge = make_judge(lambda p: "oops", msg.QUESTIONS, msg.CASE_NOTES)
-    report = check(lambda row: msg.evaluate_message(row["text"], judge).passed, rows)
-    assert report["error"] == [msg.DRAFTS[3]]
+    report = check(lambda row: msg.evaluate_message(row["text"], judge), rows)
+    assert report["error"][0][0] == msg.DRAFTS[3] and "unusable" in report["error"][0][1][0]
 
 
 def test_extra_rounds_formula_matches_simulation():
@@ -189,4 +191,14 @@ def test_each_labelled_row_is_judged_against_its_own_source(tmp_path, monkeypatc
 
     monkeypatch.setattr(real_model, "load_rows", lambda path: rows)
     real_model.check_judge(answer)
-    assert capsys.readouterr().out == "false_pass []\nfalse_alarm []\nerror []\n"
+    assert "Agree with people: 2 of 2" in capsys.readouterr().out
+
+
+def test_judge_issue_names_the_question_that_failed():
+    judge = make_judge(lambda p: msg.JUDGE_REPLIES[1], msg.QUESTIONS, msg.CASE_NOTES)
+    assert judge("draft")[0].startswith("Question 4: '12 January'")
+
+
+def test_crash_is_reported_differently_from_a_wrong_value():
+    assert " raised ValueError" in code.evaluate_code(code.DRAFT_1).issues[0]
+    assert " returned 1998, expected 1999" in code.evaluate_code(code.DRAFT_2, code.HELD_OUT).issues[0]
